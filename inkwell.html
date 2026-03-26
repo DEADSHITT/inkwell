@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f0e0c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Inkwell" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Inkwell</title>
+
+  <!-- PWA Manifest inline -->
+  <script>
+    const manifestData = {
+      name: "Inkwell",
+      short_name: "Inkwell",
+      description: "Your personal writing space",
+      start_url: ".",
+      display: "standalone",
+      background_color: "#0f0e0c",
+      theme_color: "#0f0e0c",
+      orientation: "portrait",
+      icons: [
+        { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' fill='%230f0e0c'/><text y='130' x='30' font-size='130'>✒</text></svg>", sizes: "192x192", type: "image/svg+xml" },
+        { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' fill='%230f0e0c'/><text y='360' x='60' font-size='360'>✒</text></svg>", sizes: "512x512", type: "image/svg+xml" }
+      ]
+    };
+    const blob = new Blob([JSON.stringify(manifestData)], {type: 'application/json'});
+    const manifestURL = URL.createObjectURL(blob);
+    document.write(`<link rel="manifest" href="${manifestURL}">`);
+  </script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f0e0c;
+      --surface: #1a1917;
+      --border: rgba(240,235,227,0.09);
+      --text: #f0ebe3;
+      --text-2: #c8b8a0;
+      --text-3: #9a8f83;
+      --text-4: #6a5f53;
+      --gold: #c8a96e;
+      --red: #8a3030;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html, body { height: 100%; background: var(--bg); overflow: hidden; }
+    body {
+      font-family: 'Georgia', 'Times New Roman', serif;
+      color: var(--text);
+      display: flex; flex-direction: column;
+      height: 100dvh;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    /* HEADER */
+    #header {
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px;
+      padding-top: var(--safe-top);
+      height: calc(56px + var(--safe-top));
+      background: rgba(15,14,12,0.96);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      position: relative; z-index: 10;
+    }
+    .header-logo { display: flex; align-items: center; gap: 8px; }
+    .header-logo span:first-child { font-size: 22px; }
+    .header-logo span:last-child { font-size: 17px; letter-spacing: 0.18em; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+
+    /* BUTTONS */
+    .btn {
+      display: flex; align-items: center; justify-content: center;
+      border: none; cursor: pointer; font-family: inherit;
+      border-radius: 8px; min-height: 40px; padding: 0 14px;
+      font-size: 15px; transition: opacity 0.15s;
+    }
+    .btn:active { opacity: 0.7; }
+    .btn-gold { background: var(--gold); color: var(--bg); font-weight: 700; letter-spacing: 0.04em; }
+    .btn-ghost { background: rgba(240,235,227,0.08); border: 1px solid rgba(240,235,227,0.14); color: var(--text); }
+    .btn-icon { background: rgba(240,235,227,0.07); border: none; color: var(--text-3); min-width: 40px; padding: 0; font-size: 17px; }
+    .btn-back { background: none; border: none; color: var(--text-3); font-size: 14px; letter-spacing: 0.05em; display: flex; align-items: center; gap: 6px; padding: 8px 12px 8px 0; min-height: 44px; cursor: pointer; font-family: inherit; }
+    .btn-back:active { opacity: 0.6; }
+
+    /* VIEWS */
+    .view { display: none; flex: 1; overflow-y: auto; flex-direction: column; }
+    .view.active { display: flex; }
+
+    /* ── LIBRARY ── */
+    #library { padding: 20px 16px calc(24px + var(--safe-bottom)); gap: 0; }
+    .search-wrap { position: relative; margin-bottom: 20px; }
+    .search-wrap .search-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--text-4); font-size: 18px; pointer-events: none; }
+    #search-input {
+      width: 100%; background: rgba(240,235,227,0.05);
+      border: 1px solid rgba(240,235,227,0.11); border-radius: 10px;
+      color: var(--text); padding: 12px 14px 12px 40px;
+      font-size: 16px; font-family: inherit; outline: none;
+    }
+    #search-input::placeholder { color: var(--text-4); }
+
+    .stats { display: flex; gap: 28px; margin-bottom: 22px; }
+    .stat-val { font-size: 26px; color: var(--gold); line-height: 1; }
+    .stat-lbl { font-size: 10px; color: var(--text-4); letter-spacing: 0.14em; margin-top: 3px; }
+
+    #cards { display: flex; flex-direction: column; gap: 11px; }
+    .card {
+      background: linear-gradient(135deg, var(--c1) 0%, var(--c2) 100%);
+      border: 1px solid var(--cb);
+      border-radius: 14px; padding: 18px 16px 14px;
+      cursor: pointer; position: relative;
+      transition: transform 0.15s;
+    }
+    .card:active { transform: scale(0.985); }
+    .card-accent { position: absolute; top: 0; left: 18px; right: 18px; height: 2px; border-radius: 0 0 4px 4px; opacity: 0.55; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .card-title { font-size: 17px; font-weight: 400; color: var(--text); line-height: 1.3; flex: 1; margin-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .card-action { background: rgba(240,235,227,0.07); border: none; cursor: pointer; border-radius: 6px; width: 34px; height: 34px; font-size: 15px; display: flex; align-items: center; justify-content: center; }
+    .card-action.edit { color: var(--text-3); }
+    .card-action.del  { color: #a87070; }
+    .card-action:active { opacity: 0.6; }
+    .card-preview { font-size: 14px; color: var(--text-3); line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 11px; }
+    .card-meta { font-size: 11px; color: var(--text-4); letter-spacing: 0.06em; }
+
+    .empty { text-align: center; padding: 70px 0; color: var(--text-4); }
+    .empty-icon { font-size: 46px; margin-bottom: 14px; }
+    .empty-text { font-size: 16px; line-height: 1.6; }
+
+    /* ── EDITOR ── */
+    #editor { position: relative; }
+    #editor-scroll { flex: 1; overflow-y: auto; padding: 28px 18px 140px; }
+    #edit-title {
+      width: 100%; background: none; border: none; outline: none;
+      font-size: 28px; font-family: 'Georgia', serif;
+      color: var(--text); margin-bottom: 6px; letter-spacing: 0.01em;
+    }
+    #edit-title::placeholder { color: var(--text-4); }
+    .editor-divider { height: 1px; background: var(--border); margin-bottom: 18px; }
+    .editor-meta { font-size: 12px; color: var(--text-4); text-align: right; margin-bottom: 6px; }
+    #edit-content {
+      width: 100%; background: none; border: none; outline: none;
+      resize: none; font-size: 17px; font-family: 'Georgia', serif;
+      color: #e8e0d4; line-height: 1.9; min-height: 300px;
+      letter-spacing: 0.01em;
+    }
+    #edit-content::placeholder { color: var(--text-4); }
+
+    /* Floating toolbar */
+    #toolbar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(18,17,15,0.97);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px calc(10px + var(--safe-bottom));
+      display: flex; gap: 6px; flex-wrap: wrap;
+      z-index: 20;
+    }
+    .tb-btn {
+      background: rgba(240,235,227,0.08); border: 1px solid rgba(240,235,227,0.12);
+      color: var(--text-2); cursor: pointer; border-radius: 7px;
+      padding: 0 12px; font-size: 15px; font-family: inherit;
+      min-width: 40px; min-height: 40px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .tb-btn:active { background: rgba(240,235,227,0.16); }
+    .tb-bold { font-weight: 700; }
+    .tb-italic { font-style: italic; }
+    .save-status { margin-left: auto; align-self: center; font-size: 12px; letter-spacing: 0.1em; }
+    .save-status.saved { color: #6a9; }
+    .save-status.saving { color: #aa9; }
+
+    /* ── READER ── */
+    #reader { padding: 40px 20px calc(50px + var(--safe-bottom)); }
+    #reader-date { font-size: 11px; color: var(--text-4); letter-spacing: 0.14em; margin-bottom: 14px; }
+    #reader-title { font-size: 30px; font-weight: 400; color: var(--text); line-height: 1.25; margin-bottom: 28px; }
+    .reader-divider { height: 1px; background: rgba(240,235,227,0.1); margin-bottom: 30px; }
+    #reader-body { font-size: 18px; line-height: 1.9; color: #d8d0c4; letter-spacing: 0.01em; white-space: pre-wrap; }
+
+    /* MODAL */
+    #modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75); z-index: 100;
+      align-items: flex-end; justify-content: center;
+    }
+    #modal-overlay.open { display: flex; }
+    #modal {
+      background: #1c1b19; border-radius: 16px 16px 0 0;
+      padding: 24px 24px calc(28px + var(--safe-bottom));
+      width: 100%; max-width: 500px;
+    }
+    #modal h3 { font-size: 19px; font-weight: 400; margin-bottom: 10px; }
+    #modal p { font-size: 15px; color: var(--text-3); line-height: 1.5; margin-bottom: 24px; }
+    .modal-actions { display: flex; gap: 10px; }
+    .modal-actions .btn { flex: 1; height: 50px; font-size: 16px; }
+
+    /* Install banner */
+    #install-banner {
+      display: none;
+      background: rgba(200,169,110,0.12); border-bottom: 1px solid rgba(200,169,110,0.25);
+      padding: 10px 16px; font-size: 13px; color: var(--text-2);
+      align-items: center; justify-content: space-between; gap: 10px;
+      flex-shrink: 0;
+    }
+    #install-banner.show { display: flex; }
+    #install-banner button { background: var(--gold); border: none; color: var(--bg); font-family: inherit; font-size: 13px; font-weight: 700; padding: 6px 14px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+    #install-dismiss { background: none; border: none; color: var(--text-4); font-size: 20px; cursor: pointer; padding: 0 4px; }
+
+    /* Ambient */
+    body::before {
+      content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background: radial-gradient(ellipse 80% 50% at 20% 10%, rgba(180,140,90,0.05) 0%, transparent 60%);
+    }
+    #header, .view, #toolbar, #modal-overlay, #install-banner { position: relative; z-index: 1; }
+  </style>
+</head>
+<body>
+
+<!-- Install banner -->
+<div id="install-banner">
+  <span>✒ Add Inkwell to your home screen</span>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button id="install-btn">Install</button>
+    <button id="install-dismiss">×</button>
+  </div>
+</div>
+
+<!-- Header -->
+<header id="header">
+  <div id="header-left">
+    <div class="header-logo" id="logo">
+      <span>✒</span><span>INKWELL</span>
+    </div>
+  </div>
+  <div class="header-actions" id="header-right">
+    <button class="btn btn-icon" id="search-toggle" title="Search">⌕</button>
+    <button class="btn btn-gold" id="new-btn">+ New</button>
+  </div>
+</header>
+
+<!-- LIBRARY -->
+<div class="view active" id="library">
+  <div class="search-wrap" id="search-wrap" style="display:none; padding: 0 16px; margin: 16px 0 0;">
+    <span class="search-icon">⌕</span>
+    <input type="search" id="search-input" placeholder="Search writings…" autocomplete="off" />
+  </div>
+  <div style="padding: 20px 16px 0">
+    <div class="stats">
+      <div><div class="stat-val" id="stat-count">0</div><div class="stat-lbl">WRITINGS</div></div>
+      <div><div class="stat-val" id="stat-words">0</div><div class="stat-lbl">WORDS</div></div>
+    </div>
+  </div>
+  <div style="padding: 0 16px; flex:1">
+    <div id="cards"></div>
+    <div class="empty" id="empty" style="display:none">
+      <div class="empty-icon">✒</div>
+      <div class="empty-text">No writings yet.<br>Tap <strong>+ New</strong> to start.</div>
+    </div>
+    <div class="empty" id="empty-search" style="display:none">
+      <div class="empty-icon">⌕</div>
+      <div class="empty-text">No results found.</div>
+    </div>
+  </div>
+</div>
+
+<!-- EDITOR -->
+<div class="view" id="editor">
+  <div id="editor-scroll">
+    <input type="text" id="edit-title" placeholder="Title…" autocomplete="off" />
+    <div class="editor-divider"></div>
+    <div class="editor-meta"><span id="word-count">0</span> words</div>
+    <textarea id="edit-content" placeholder="Begin writing…" rows="20"></textarea>
+  </div>
+  <div id="toolbar">
+    <button class="tb-btn tb-bold"   data-insert="**||**">B</button>
+    <button class="tb-btn tb-italic" data-insert="*||*">I</button>
+    <button class="tb-btn"           data-insert="\n> ||">❝</button>
+    <button class="tb-btn"           data-insert="—||">—</button>
+    <button class="tb-btn"           data-insert="…||">…</button>
+    <button class="tb-btn"           data-insert="\n\n||">↵↵</button>
+    <span class="save-status saved" id="save-status">✓ Saved</span>
+  </div>
+</div>
+
+<!-- READER -->
+<div class="view" id="reader">
+  <div id="reader-date"></div>
+  <div id="reader-title"></div>
+  <div class="reader-divider"></div>
+  <div id="reader-body"></div>
+</div>
+
+<!-- Delete modal -->
+<div id="modal-overlay">
+  <div id="modal">
+    <h3>Delete writing?</h3>
+    <p id="modal-msg"></p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="modal-cancel">Cancel</button>
+      <button class="btn" style="background:#8a3030;color:#f0ebe3" id="modal-confirm">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── STATE ──────────────────────────────────────────────────────────────────
+const KEY = 'inkwell_v2';
+const COLORS = ['#e8d5c4','#c4d4e8','#d4e8c4','#e8c4d4','#e8e4c4','#d4c4e8','#c4e8e4','#e8d4c4'];
+
+let writings = [];
+let currentId = null;
+let currentView = 'library';
+let saveTimer = null;
+let isSaved = true;
+let searchVisible = false;
+let pendingDeleteId = null;
+let deferredInstall = null;
+
+// ─── PERSISTENCE ────────────────────────────────────────────────────────────
+function load() {
+  try {
+    const d = localStorage.getItem(KEY);
+    writings = d ? JSON.parse(d) : defaultWritings();
+  } catch { writings = defaultWritings(); }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(writings)); } catch {} }
+function defaultWritings() {
+  return [
+    { id:'s1', title:'The Morning Light', content:'There is something sacred about the hour before dawn, when the world holds its breath and the sky melts from black to violet to gold.\n\nIn that liminal space, thoughts arrive unguarded — honest things, tender things — the kind you\'d never say aloud in the full brightness of day.\n\nI have learned to keep a notebook nearby. Not for posterity, but for honesty.', createdAt: Date.now()-259200000, updatedAt: Date.now()-259200000, wordCount:62, color:'#e8d5c4' },
+    { id:'s2', title:'On Solitude', content:'Solitude is not loneliness. Loneliness is a wound; solitude is a room you\'ve made for yourself.\n\nI am learning the difference.', createdAt: Date.now()-86400000, updatedAt: Date.now()-86400000, wordCount:28, color:'#c4d4e8' },
+  ];
+}
+
+// ─── UTILS ───────────────────────────────────────────────────────────────────
+function wc(t) { return t.trim().split(/\s+/).filter(Boolean).length; }
+function fmtDate(ts) { return new Date(ts).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}).toUpperCase(); }
+function ago(ts) {
+  const m = Math.floor((Date.now()-ts)/60000);
+  if (m<1) return 'Just now'; if (m<60) return m+'m ago';
+  const h = Math.floor(m/60); if (h<24) return h+'h ago';
+  return Math.floor(h/24)+'d ago';
+}
+function uid() { return Date.now().toString(36)+Math.random().toString(36).slice(2); }
+function randColor() { return COLORS[Math.floor(Math.random()*COLORS.length)]; }
+
+// ─── VIEWS ───────────────────────────────────────────────────────────────────
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(name).classList.add('active');
+  currentView = name;
+  updateHeader();
+}
+
+function updateHeader() {
+  const hl = document.getElementById('header-left');
+  const hr = document.getElementById('header-right');
+  if (currentView === 'library') {
+    hl.innerHTML = `<div class="header-logo"><span>✒</span><span>INKWELL</span></div>`;
+    hr.innerHTML = `<button class="btn btn-icon" id="search-toggle">⌕</button><button class="btn btn-gold" id="new-btn">+ New</button>`;
+    document.getElementById('new-btn').onclick = newWriting;
+    document.getElementById('search-toggle').onclick = toggleSearch;
+  } else if (currentView === 'editor') {
+    hl.innerHTML = `<button class="btn-back" id="back-btn">← Library</button>`;
+    hr.innerHTML = `<span class="save-status saved" id="save-status-h">✓ Saved</span>`;
+    document.getElementById('back-btn').onclick = goBack;
+  } else {
+    hl.innerHTML = `<button class="btn-back" id="back-btn">← Library</button>`;
+    hr.innerHTML = `<button class="btn btn-ghost" id="edit-btn">Edit</button>`;
+    document.getElementById('back-btn').onclick = goBack;
+    document.getElementById('edit-btn').onclick = () => { const w = writings.find(x=>x.id===currentId); if(w) openEditor(w); };
+  }
+}
+
+// ─── LIBRARY ─────────────────────────────────────────────────────────────────
+function renderLibrary() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const filtered = writings.filter(w =>
+    w.title.toLowerCase().includes(q) || w.content.toLowerCase().includes(q)
+  );
+  document.getElementById('stat-count').textContent = writings.length;
+  document.getElementById('stat-words').textContent = writings.reduce((s,w)=>s+(w.wordCount||0),0).toLocaleString();
+
+  const cards = document.getElementById('cards');
+  const empty = document.getElementById('empty');
+  const emptyS = document.getElementById('empty-search');
+
+  empty.style.display = (writings.length === 0 && !q) ? '' : 'none';
+  emptyS.style.display = (writings.length > 0 && q && filtered.length === 0) ? '' : 'none';
+  cards.innerHTML = '';
+
+  filtered.forEach(w => {
+    const c = w.color || '#e8d5c4';
+    const hex = c.replace('#','');
+    const r=parseInt(hex.slice(0,2),16), g=parseInt(hex.slice(2,4),16), b=parseInt(hex.slice(4,6),16);
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.cssText = `--c1:${c}22;--c2:${c}0d;--cb:${c}44`;
+    card.innerHTML = `
+      <div class="card-accent" style="background:${c}"></div>
+      <div class="card-top">
+        <div class="card-title">${esc(w.title)}</div>
+        <div class="card-actions">
+          <button class="card-action edit" data-id="${w.id}" title="Edit">✎</button>
+          <button class="card-action del"  data-id="${w.id}" title="Delete">✕</button>
+        </div>
+      </div>
+      <div class="card-preview">${esc(w.content) || '<em>Empty</em>'}</div>
+      <div class="card-meta">${w.wordCount||0} words · ${ago(w.updatedAt)}</div>
+    `;
+    card.querySelector('.edit').onclick = e => { e.stopPropagation(); openEditor(w); };
+    card.querySelector('.del').onclick  = e => { e.stopPropagation(); confirmDelete(w.id, w.title); };
+    card.onclick = () => openReader(w);
+    cards.appendChild(card);
+  });
+}
+
+function esc(str) {
+  return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function toggleSearch() {
+  searchVisible = !searchVisible;
+  const wrap = document.getElementById('search-wrap');
+  wrap.style.display = searchVisible ? 'block' : 'none';
+  if (searchVisible) document.getElementById('search-input').focus();
+  else { document.getElementById('search-input').value = ''; renderLibrary(); }
+}
+
+// ─── EDITOR ──────────────────────────────────────────────────────────────────
+function openEditor(w) {
+  currentId = w.id;
+  document.getElementById('edit-title').value = w.title;
+  document.getElementById('edit-content').value = w.content;
+  updateWordCount();
+  setSaved(true);
+  showView('editor');
+  document.getElementById('editor-scroll').scrollTop = 0;
+}
+
+function openReader(w) {
+  currentId = w.id;
+  document.getElementById('reader-date').textContent = fmtDate(w.createdAt) + ' · ' + (w.wordCount||0) + ' WORDS';
+  document.getElementById('reader-title').textContent = w.title;
+  document.getElementById('reader-body').textContent = w.content || '';
+  document.getElementById('reader-body').innerHTML = w.content
+    ? esc(w.content).replace(/\n/g,'<br>')
+    : '<em style="color:#5a5048">This writing is empty.</em>';
+  showView('reader');
+  document.getElementById('reader').scrollTop = 0;
+}
+
+function newWriting() {
+  const w = { id: uid(), title:'Untitled', content:'', createdAt:Date.now(), updatedAt:Date.now(), wordCount:0, color:randColor() };
+  writings.unshift(w);
+  save();
+  openEditor(w);
+}
+
+function goBack() {
+  if (currentView === 'editor') flushSave();
+  searchVisible = false;
+  document.getElementById('search-wrap').style.display = 'none';
+  document.getElementById('search-input').value = '';
+  showView('library');
+  renderLibrary();
+}
+
+function updateWordCount() {
+  const n = wc(document.getElementById('edit-content').value);
+  document.getElementById('word-count').textContent = n;
+}
+
+function setSaved(val) {
+  isSaved = val;
+  const el = document.getElementById('save-status-h');
+  const tb = document.getElementById('save-status');
+  const cls = val ? 'saved' : 'saving';
+  const txt = val ? '✓ Saved' : 'saving…';
+  if (el) { el.className = 'save-status ' + cls; el.textContent = txt; }
+  if (tb) { tb.className = 'save-status ' + cls; tb.textContent = txt; }
+}
+
+function flushSave() {
+  if (!currentId) return;
+  clearTimeout(saveTimer);
+  const title = document.getElementById('edit-title').value;
+  const content = document.getElementById('edit-content').value;
+  writings = writings.map(w => w.id === currentId
+    ? { ...w, title: title||'Untitled', content, updatedAt:Date.now(), wordCount:wc(content) }
+    : w);
+  save();
+  setSaved(true);
+}
+
+function scheduleSave() {
+  setSaved(false);
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 900);
+}
+
+// Toolbar insert
+document.querySelectorAll('.tb-btn[data-insert]').forEach(btn => {
+  btn.addEventListener('mousedown', e => {
+    e.preventDefault();
+    const [before, after] = btn.dataset.insert.split('||');
+    const ta = document.getElementById('edit-content');
+    const s = ta.selectionStart, end = ta.selectionEnd;
+    const selected = ta.value.slice(s, end);
+    const ins = before.replace(/\\n/g,'\n') + selected + after.replace(/\\n/g,'\n');
+    ta.value = ta.value.slice(0,s) + ins + ta.value.slice(end);
+    const cur = s + before.replace(/\\n/g,'\n').length + selected.length + after.replace(/\\n/g,'\n').length;
+    ta.setSelectionRange(cur, cur);
+    ta.focus();
+    updateWordCount();
+    scheduleSave();
+  });
+});
+
+document.getElementById('edit-title').addEventListener('input', scheduleSave);
+document.getElementById('edit-content').addEventListener('input', () => { updateWordCount(); scheduleSave(); });
+document.getElementById('search-input').addEventListener('input', renderLibrary);
+
+// ─── DELETE ──────────────────────────────────────────────────────────────────
+function confirmDelete(id, title) {
+  pendingDeleteId = id;
+  document.getElementById('modal-msg').textContent = `"${title}" will be permanently removed.`;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+document.getElementById('modal-cancel').onclick = () => { document.getElementById('modal-overlay').classList.remove('open'); pendingDeleteId = null; };
+document.getElementById('modal-overlay').onclick = e => { if (e.target === e.currentTarget) { document.getElementById('modal-overlay').classList.remove('open'); pendingDeleteId = null; } };
+document.getElementById('modal-confirm').onclick = () => {
+  if (!pendingDeleteId) return;
+  writings = writings.filter(w => w.id !== pendingDeleteId);
+  save();
+  document.getElementById('modal-overlay').classList.remove('open');
+  if (currentId === pendingDeleteId) { currentId = null; showView('library'); }
+  pendingDeleteId = null;
+  renderLibrary();
+};
+
+// ─── PWA INSTALL ─────────────────────────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+  document.getElementById('install-banner').classList.add('show');
+});
+document.getElementById('install-btn').onclick = async () => {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  const { outcome } = await deferredInstall.userChoice;
+  deferredInstall = null;
+  document.getElementById('install-banner').classList.remove('show');
+};
+document.getElementById('install-dismiss').onclick = () => {
+  document.getElementById('install-banner').classList.remove('show');
+};
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').classList.remove('show');
+});
+
+// ─── SERVICE WORKER ──────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'inkwell-v1';
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./'])));
+      self.skipWaiting();
+    });
+    self.addEventListener('activate', e => {
+      e.waitUntil(clients.claim());
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).catch(() => caches.match('./'))));
+    });
+  `;
+  const swBlob = new Blob([swCode], {type:'text/javascript'});
+  const swURL = URL.createObjectURL(swBlob);
+  navigator.serviceWorker.register(swURL).catch(()=>{});
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+load();
+renderLibrary();
+updateHeader();
+</script>
+</body>
+</html>
